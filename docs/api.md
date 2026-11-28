@@ -115,17 +115,20 @@ An invalid goal UUID returns `400`; a missing or another user's goal returns
 
 ### Generated tasks
 
-`POST /api/goals/:goalId/tasks/generate` needs no request body. Gemini receives
-the goal title, description, and deadline. It must return 3-7 unique task
+`POST /api/goals/:goalId/tasks/generate` needs no request body. NaviGator
+receives the goal title, description, and deadline as user input, separate
+from the generation instructions. It must return 3-7 unique task
 objects with non-empty `title` (up to 120 characters) and `description` (up
-to 1000 characters). Tasks are saved in one database transaction and returned
+to 1000 characters). The backend uses NaviGator AI Toolkit's Chat Completions
+API and validates its JSON output before saving. Tasks are saved in one
+database transaction and returned
 as `201 { "tasks": [...] }`, ordered by `display_order`. Repeating generation
 returns `409 TASKS_ALREADY_GENERATED`; concurrent requests are serialized in
 Postgres so only one batch can be saved. Generation is limited to five
 requests per signed-in user per hour per backend process.
 
 Task retrieval returns `{ "tasks": [...] }`; a goal owned by another user
-returns `404`. Gemini errors never produce placeholder tasks: timeout is
+returns `404`. NaviGator errors never produce placeholder tasks: timeout is
 `504 AI_TIMEOUT`, quota is `503 AI_QUOTA_EXCEEDED`, blocked/invalid output is
 `502 AI_BLOCKED` or `502 AI_INVALID_OUTPUT`, and missing server configuration
 is `503 AI_NOT_CONFIGURED`.
@@ -161,9 +164,9 @@ collection after entering credentials or receiving session tokens.
 
 The frontend uses these APIs for authentication and goal/task flows. Automated
 frontend integration tests send requests from the frontend API client to a
-running in-process Express server while mocking Supabase and Gemini. This does
-not verify live Supabase policies or live Gemini. The Sprint 1 interface does
-not implement partners, stakes, task completion, or verification.
+running in-process Express server while mocking Supabase and NaviGator. This
+does not verify live Supabase policies or live NaviGator. The Sprint 1
+interface does not implement partners, stakes, task completion, or verification.
 
 ## Optional live-service verification
 
@@ -177,11 +180,84 @@ deletes only those exact account IDs and email addresses at teardown (their
 goals/tasks cascade); it does not scan or delete other project data. Without
 all required values and explicit cleanup opt-in, the suite skips.
 
-`npm run test:live:gemini` sends a real request to the model configured in
-`GEMINI_MODEL` (default `gemini-3.8-flash`) and skips unless `GEMINI_API_KEY`
+`npm run test:live:navigator` sends a real request to the model configured in
+`NAVIGATOR_MODEL` (default `gpt-oss-120b`) at the
+`NAVIGATOR_API_BASE_URL` endpoint and skips unless `NAVIGATOR_TOOLKIT_API_KEY`
 is set. The test validates returned shape only; it is not part of `npm test`.
-The backend uses the official `@google/genai` SDK Interactions API with a
-structured JSON schema, `store: false`, a 30-second request timeout, and no
-automatic retries. Mocked tests verify the model/configuration arguments,
-JSON parsing, timeout and quota error mapping. No live Gemini or Supabase
-result should be inferred from those mocked tests.
+The backend uses the official `openai` JavaScript SDK Chat Completions API with
+JSON-schema output, a 30-second request timeout, and no automatic retries.
+Mocked tests verify model/configuration arguments, task validation, and
+timeout/quota error mapping. No live NaviGator or Supabase result should be
+inferred from those mocked tests.
+
+________________________________________
+
+# Sprint 2 API
+
+These are the new routes for partners, pacts, task completion, and progress. Every route needs the `Authorization: Bearer <access_token>` header. If something goes wrong you get back `{ "error": { "code", "message" } }`.
+
+## Routes
+
+Tasks
+- `PATCH /api/tasks/:taskId` - the owner edits a task. Send `title`, `description`, or both. Only works while the task is incomplete.
+- `POST /api/tasks/:taskId/complete` - the owner marks a task done. No body needed.
+- `POST /api/tasks/:taskId/review` - the partner approves or rejects a task. Send `{ "decision": "approve" }` or `{ "decision": "reject" }`.
+- `GET /api/reviews/pending` - the partner sees the tasks waiting for their approval.
+
+Partners
+- `POST /api/goals/:goalId/partner` - the owner invites a partner. Send `{ "email": "friend@example.com" }`.
+- `GET /api/invitations` - lists the invitations you sent and received.
+- `POST /api/invitations/:id/accept` - the invited person accepts.
+- `POST /api/invitations/:id/decline` - the invited person declines.
+
+Pacts
+- `POST /api/goals/:goalId/pact` - the owner creates a pact (see below).
+- `GET /api/goals/:goalId/pact` - the owner or partner views the pact.
+
+Progress and outcomes
+- `GET /api/dashboard` - all the goals you own or verify, with task counts and percent done.
+- `GET /api/goals/:goalId/progress` - progress for one goal.
+- `GET /api/goals/:goalId/outcome` - the final result of a goal (completed or missed).
+- `GET /api/goals/outcomes?status=completed` (or `missed`) - history of finished goals.
+
+Other changes from Sprint 1: goals and tasks now have a `status`, `GET /api/goals` only returns goals you own, and generating tasks is owner-only.
+
+## Pacts
+
+You need an accepted partner before you can make a pact. Send one of these (not both):
+- `{ "stakeType": "virtual_amount", "virtualAmount": 25.5 }` - the amount has to be above 0, up to 1,000,000, with at most 2 decimals.
+- `{ "stakeType": "custom_consequence", "consequence": "Buy the team lunch" }` - 1 to 500 characters.
+
+No real money is ever used. Each goal can only have one pact.
+
+## How statuses work
+
+- Task: `incomplete`, then `pending_verification`, then `verified`. If the partner rejects it, it goes back to `incomplete`. If the goal has no accepted partner, finishing a task makes it `verified` right away.
+- Goal: `active`, `completed`, or `missed`.
+- Dashboard `progress_status`: `on_track`, `at_risk` (deadline is within 3 days), `completed`, or `missed`.
+- Invitation: `pending`, `accepted`, or `declined`.
+- Pact: `active`, `honored` (goal completed), or `forfeited` (goal missed).
+
+## How outcomes work
+
+- Only verified tasks count toward `completion_percent`.
+- A goal is completed when every task is verified, and the pact becomes honored.
+- A goal is missed when the deadline passes and a task is still incomplete (or there are no tasks), and the pact becomes forfeited.
+- Tasks waiting on the partner keep the goal active.
+- Once a goal is completed or missed, it can't be changed (you get `409 GOAL_CLOSED`).
+
+## Errors
+
+- 400 `VALIDATION_ERROR` - bad body, id, or query value
+- 400 `CANNOT_INVITE_SELF` - you invited your own email
+- 401 `AUTHENTICATION_REQUIRED` or `INVALID_ACCESS_TOKEN` - missing or bad token
+- 403 `NOT_ASSIGNED_PARTNER` - you're not this goal's accepted partner
+- 404 `GOAL_NOT_FOUND`, `TASK_NOT_FOUND`, `INVITATION_NOT_FOUND`, `PACT_NOT_FOUND`, `PARTNER_NOT_FOUND` - missing, or you can't see it
+- 409 `GOAL_CLOSED` - goal is already completed or missed
+- 409 `TASK_LOCKED` - only incomplete tasks can be edited
+- 409 `TASK_NOT_PENDING` - task isn't waiting for approval
+- 409 `INVITATION_EXISTS` - goal already has a pending or accepted partner
+- 409 `INVITATION_ALREADY_RESPONDED` - invitation was already answered
+- 409 `PARTNER_REQUIRED` - you need an accepted partner before making a pact
+- 409 `PACT_EXISTS` - goal already has a pact
+- 503 `DATABASE_UNAVAILABLE` - unexpected database problem
