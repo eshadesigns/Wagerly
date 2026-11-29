@@ -89,10 +89,11 @@ function createTestBackend() {
             : { data: { user: null }, error: { status: 401 } }
         },
       },
-      from(table: 'goals' | 'tasks') {
+      from(table: 'goals' | 'tasks' | 'pacts' | 'partner_invitations') {
         return new TestQuery(table, userId, goals, tasks)
       },
       async rpc(name: string, args: { p_goal_id: string; p_tasks: Array<{ title: string; description: string }> }) {
+        if (name === 'refresh_goal_outcomes') return { data: null, error: null }
         if (name !== 'create_goal_tasks') return { data: null, error: { message: 'Unknown RPC' } }
         const goal = goals.find(item => item.id === args.p_goal_id && item.user_id === userId)
         if (!goal) return { data: null, error: { message: 'GOAL_NOT_FOUND' } }
@@ -105,6 +106,8 @@ function createTestBackend() {
           title: task.title,
           description: task.description,
           display_order: index + 1,
+          status: 'incomplete' as const,
+          completed_at: null,
           created_at: new Date().toISOString(),
         }))
         tasks.push(...saved)
@@ -119,7 +122,7 @@ function createTestBackend() {
     private orderBy: string | null = null
 
     constructor(
-      private readonly table: 'goals' | 'tasks',
+      private readonly table: 'goals' | 'tasks' | 'pacts' | 'partner_invitations',
       private readonly userId: string | undefined,
       private readonly goals: Goal[],
       private readonly tasks: Task[],
@@ -151,6 +154,8 @@ function createTestBackend() {
         }
         const goal = {
           ...this.inserted,
+          status: 'active',
+          resolved_at: null,
           id: randomUUID(),
           created_at: new Date().toISOString(),
         } as Goal
@@ -158,6 +163,7 @@ function createTestBackend() {
         return { data: [goal], error: null }
       }
 
+      if (this.table === 'pacts' || this.table === 'partner_invitations') return { data: [], error: null }
       const source = this.table === 'goals' ? this.goals : this.tasks
       let rows = source.filter(row => {
         if (this.table === 'goals') {

@@ -86,7 +86,7 @@ it('prevents saving invalid task information', async () => {
 
     vi.stubGlobal('fetch', mockFetch)
 
-    const result = await client.invitePartner(testGoal.id, partner.email)
+    const result = await client.invitePartner(testGoal.id, { email: partner.email })
 
     expect(result.partner_email).toBe(partner.email)
     expect(result.status).toBe('pending')
@@ -115,7 +115,7 @@ it('prevents saving invalid task information', async () => {
 
     await expect(client.invitePartner(
       testGoal.id,
-      'invalid-email'
+      { email: 'invalid-email' }
     )).rejects.toMatchObject({
       status: 400,
       code: 'VALIDATION_ERROR',
@@ -267,7 +267,7 @@ it('prevents saving invalid task information', async () => {
 
     vi.stubGlobal('fetch', mockFetch)
 
-    const result = await client.reviewTask(testTasks[0].id, 'approve')
+    const result = await client.reviewTask(testTasks[0].id, { decision: 'approve' })
 
     expect(result.status).toBe('verified')
 
@@ -296,7 +296,7 @@ it('prevents saving invalid task information', async () => {
 
     vi.stubGlobal('fetch', mockFetch)
 
-    const result = await client.reviewTask(testTasks[0].id, 'reject')
+    const result = await client.reviewTask(testTasks[0].id, { decision: 'reject' })
 
     expect(result.status).toBe('incomplete')
 

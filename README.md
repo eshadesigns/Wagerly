@@ -78,6 +78,12 @@ For Sprint 2, also apply
 [`supabase/migrations/20261127000000_sprint2_backend.sql`](./supabase/migrations/20261127000000_sprint2_backend.sql)
 after the Sprint 1 migration if it has not already been applied.
 
+Apply the two follow-up migrations in order to enable one- and two-task
+batches and keep pact creation consistent with goal resolution.
+
+1. [Allow small task batches](./supabase/migrations/20261128000000_allow_small_task_batches.sql)
+2. [Serialize pact creation](./supabase/migrations/20261128000100_serialize_pact_creation.sql)
+
 Each teammate creates their own local `.env` and `frontend/.env`; share neither
 file. Do not use a Supabase service-role key. Start the API at
 `http://localhost:3000` with:
