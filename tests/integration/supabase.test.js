@@ -295,6 +295,24 @@ describe('Supabase database integration', { skip: skipReason }, () => {
   });
 
   // Test editing saved tasks through the actual backend and database.
+  it('persists manual batches containing one or two tasks through the migrated RPC', async () => {
+    const owner = await createTestUser();
+    const token = owner.session.access_token;
+    for (const count of [1, 2]) {
+      const goal = await createGoal(token, `Manual batch of ${count}`);
+      const response = await request(`/api/goals/${goal.id}/tasks`, {
+        method: 'POST',
+        token,
+        body: { tasks: taskPlan.slice(0, count) },
+      });
+      assert.equal(response.status, 201);
+      const stored = await request(`/api/goals/${goal.id}/tasks`, { token });
+      assert.equal(stored.status, 200);
+      assert.deepEqual(stored.body.tasks, response.body.tasks);
+      assert.deepEqual(stored.body.tasks.map(task => task.display_order), taskPlan.slice(0, count).map((_, i) => i + 1));
+    }
+  });
+
   it('allows the owner to edit a saved task title', async () => {
     const owner = await createTestUser();
     const { tasks, token } = await createGoalWithTasks(owner);
@@ -807,6 +825,39 @@ describe('Supabase database integration', { skip: skipReason }, () => {
     assert.equal(saved.data.stake_type, 'virtual_amount');
     assert.equal(Number(saved.data.virtual_amount), 25.50);
     assert.equal(saved.data.status, 'active');
+  });
+
+  it('rejects a pact insert when a concurrent transaction resolves the goal first', async () => {
+    const owner = await createTestUser();
+    const partner = await createTestUser();
+    const { goal, token } = await createGoalWithTasks(owner);
+    await addAcceptedPartner(goal, token, partner);
+
+    const connection = await pool.connect();
+    try {
+      await connection.query('BEGIN');
+      await connection.query(
+        "UPDATE public.goals SET status = 'missed', resolved_at = now() WHERE id = $1",
+        [goal.id],
+      );
+      const insert = owner.dataClient.from('pacts').insert({
+        goal_id: goal.id,
+        user_id: owner.user.id,
+        partner_id: partner.user.id,
+        stake_type: 'virtual_amount',
+        virtual_amount: 20,
+        deadline: goal.deadline,
+      }).then(result => result);
+      await connection.query('COMMIT');
+
+      const result = await insert;
+      assert.equal(result.error?.message, 'GOAL_CLOSED');
+      const saved = await request(`/api/goals/${goal.id}/pact`, { token });
+      assert.equal(saved.status, 404);
+    } finally {
+      await connection.query('ROLLBACK');
+      connection.release();
+    }
   });
 
   it('allows the owner to create a pact with a custom consequence', async () => {

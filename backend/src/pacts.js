@@ -1,4 +1,4 @@
-import { HttpError, databaseUnavailable, dbError } from './errors.js';
+import { HttpError, databaseUnavailable, dbError, throwDatabaseError } from './errors.js';
 import { getGoal, validateGoalId } from './goals.js';
 import { refreshOutcomes } from './progress.js';
 
@@ -98,7 +98,7 @@ export async function createPact(client, userId, goalId, body)
   }
   if (error || !data)
   {
-    throw databaseUnavailable();
+    throwDatabaseError(error);
   }
   return data;
 }

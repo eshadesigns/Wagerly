@@ -1,10 +1,13 @@
-import type { Goal, WagerStatus } from './types'
+import { PactDetails } from './Accountability'
+import type { Goal, GoalStatus, PactSummary } from './types'
 
 interface GoalOutcomeProps {
-  goal: Goal
-  status: Extract<WagerStatus, 'completed' | 'missed'>
+  goal: Pick<Goal, 'title'>
+  status: Extract<GoalStatus, 'completed' | 'missed'>
   completedTasks: number
   totalTasks: number
+  pact?: PactSummary | null
+  consequenceApplies?: boolean
   onBack: () => void
 }
 
@@ -13,6 +16,8 @@ export default function GoalOutcome({
   status,
   completedTasks,
   totalTasks,
+  pact,
+  consequenceApplies,
   onBack,
 }: GoalOutcomeProps) {
   const goalCompleted = status === 'completed'
@@ -69,6 +74,11 @@ export default function GoalOutcome({
         <p className="text-sm text-zinc-500 mt-3">
           {completedTasks} of {totalTasks} tasks completed
         </p>
+
+        {pact && <div className="mt-4 rounded-xl bg-zinc-50 p-3">
+          <PactDetails pact={pact} />
+          {consequenceApplies && <p className="mt-2 text-sm font-medium">The pact consequence applies.</p>}
+        </div>}
 
         <button
           onClick={onBack}
