@@ -3,14 +3,29 @@
 **Stake your success.**
 
 Wagerly helps people turn goals into actionable plans and build accountability.
-The Sprint 1 app connects its React frontend to an Express backend for Supabase
-authentication, personal goals, and NaviGator-generated task plans. Partners,
-pacts, shared verification, task completion, stakes, and payments are not
-implemented in Sprint 1.
-During Sprint 2, the backend was expanded to support task editing,
-accountability partners, pacts, task completion, partner verification,
-progress tracking, and goal outcomes. Manual task entry is also supported.
-The remaining Sprint 2 features are being connected to the frontend.
+Users can create personal goals, generate task plans using AI or enter tasks
+manually, and track their progress as they work toward completing their goals.
+
+The React frontend is connected to an Express backend that uses Supabase
+for authentication and database storage and UF's NaviGator AI Toolkit
+for AI-generated task plans.
+
+## Features
+
+- User registration, login, and session management.
+- Personal goal creation and management.
+- AI-generated task plans using NaviGator.
+- Manual task entry and editing saved tasks.
+- Sending, accepting, and declining accountability partner invitations.
+- Creating accountability pacts with virtual stakes or custom consequences.
+- Marking tasks as complete.
+- Accountability partner approval and rejection of completed tasks.
+- Dashboard and progress tracking.
+- Completed and missed goal outcomes.
+- Viewing previous goal outcomes and history.
+
+Wagerly supports virtual stakes and custom consequences. Real-money
+payments are not supported.
 
 ## Stack
 
@@ -52,9 +67,9 @@ production frontend with `npm run build` and `npm run preview`.
 
 ## Run the backend locally
 
-Run this in a separate VS Code terminal from the frontend. The backend requires
-a configured Supabase project. NaviGator credentials are needed for live AI
-generation.
+Run this in a separate VS Code terminal from the frontend, starting from
+the main Wagerly folder. The backend requires a configured Supabase project.
+NaviGator credentials are needed for live AI generation.
 
 ```sh
 npm install
@@ -70,19 +85,20 @@ Set `FRONTEND_ORIGIN=http://localhost:5173` and fill in the required
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` values. Set `NAVIGATOR_TOOLKIT_API_KEY`
 for live task generation. The URL and model default to
 `https://api.navigator.ai.ufl.edu/v1` and `gpt-oss-120b`. Keep the NaviGator
-key only in the backend `.env` file. Then apply
-[`supabase/migrations/20261026000000_sprint1_backend.sql`](./supabase/migrations/20261026000000_sprint1_backend.sql)
-to the shared Supabase project using its SQL Editor or migration tooling.
+key only in the backend `.env` file.
 
-For Sprint 2, also apply
-[`supabase/migrations/20261127000000_sprint2_backend.sql`](./supabase/migrations/20261127000000_sprint2_backend.sql)
-after the Sprint 1 migration if it has not already been applied.
+Apply the following database migrations in order using the Supabase SQL
+Editor or migration tooling if they have not already been applied.
 
-Apply the two follow-up migrations in order to enable one- and two-task
-batches and keep pact creation consistent with goal resolution.
+1. [Sprint 1 backend](./supabase/migrations/20261026000000_sprint1_backend.sql)
+2. [Sprint 2 backend](./supabase/migrations/20261127000000_sprint2_backend.sql)
+3. [Allow small task batches](./supabase/migrations/20261128000000_allow_small_task_batches.sql)
+4. [Serialize pact creation](./supabase/migrations/20261128000100_serialize_pact_creation.sql)
 
-1. [Allow small task batches](./supabase/migrations/20261128000000_allow_small_task_batches.sql)
-2. [Serialize pact creation](./supabase/migrations/20261128000100_serialize_pact_creation.sql)
+The Sprint 1 and Sprint 2 migrations set up the database for authentication,
+goals, tasks, accountability partners, pacts, task verification, and goal
+outcomes. The two follow-up migrations enable one- and two-task batches
+and keep pact creation consistent with goal resolution.
 
 Each teammate creates their own local `.env` and `frontend/.env`; share neither
 file. Do not use a Supabase service-role key. Start the API at
@@ -93,20 +109,21 @@ npm run dev
 ```
 
 `GET /health` checks server availability. Run backend mocked tests from the
-repository root with `npm test`; run the frontend-to-Express tests from
-`frontend/` with `npm test`, and its type check/build with `npm run build`.
+repository root with `npm test`; run the frontend tests from `frontend/`
+with `npm test`, and its type check/build with `npm run build`.
+
 See [`docs/api.md`](./docs/api.md) for the API contract, Supabase email setup,
 and opt-in live tests.
-
-Additional frontend and backend tests were added during Sprint 2.
-See the Automated Testing section below for more details on what is
-being tested, how to run the tests, and the current testing results.
 
 ## Automated Testing
 
 The frontend and backend have separate automated tests. These tests help
 us check that the features work as expected and that adding new features
 does not break anything that was already working.
+
+The tests cover both positive and negative scenarios, including successful
+actions, invalid information, error handling, access restrictions, and
+checking that information is saved correctly.
 
 Make sure the dependencies are installed in both the main Wagerly
 folder and the `frontend/` folder before running the tests.
@@ -119,11 +136,11 @@ From the main Wagerly folder, run:
 npm test
 ```
 
-This runs the existing backend tests along with the new task validation
-tests added during Sprint 2. These tests cover authentication, goal
-creation, AI task generation, task validation, and error handling.
+This runs the backend API, NaviGator, task validation, and Sprint 2
+backend validation tests. These tests cover authentication, goal creation,
+AI task generation, task validation, and error handling.
 
-Additional Sprint 2 backend tests cover task editing, accountability
+The Sprint 2 backend validation tests cover task editing, accountability
 pacts, partner invitations, partner reviews, and database error handling.
 
 To run these tests separately:
@@ -138,13 +155,16 @@ To run just the task validation tests:
 node --test tests/taskValidation.test.js
 ```
 
-The new task validation tests check that:
+The task validation tests check that:
 
 - Valid task information is accepted.
 - Extra spaces are removed from titles and descriptions.
 - Task lists with seven tasks are accepted.
 - Empty task lists and lists with more than seven tasks are rejected.
 - Missing or invalid task titles and descriptions are rejected.
+
+All 39 backend automated tests passed successfully with no failed
+or skipped tests.
 
 ### Frontend tests
 
@@ -155,10 +175,13 @@ cd frontend
 npm test
 ```
 
-This runs the existing frontend integration tests along with the new
-goal outcome tests added during Sprint 2.
+This runs the frontend integration, goal outcome, frontend API,
+accountability, and session handling tests.
 
-Additional frontend integration tests were added to check:
+The frontend integration tests check:
+
+- User registration, confirmation, and login.
+- Goal creation and AI task generation.
 - Switching from AI generation to manual task entry.
 - Adding, editing, removing, and saving manual tasks.
 - Required task information and task limits.
@@ -166,6 +189,23 @@ Additional frontend integration tests were added to check:
 - Dashboard functionality and goal navigation.
 - Loading saved goals when reopening the application.
 - Preventing users from accessing another user's goals.
+- Handling backend errors and session renewal.
+
+The 14 Sprint 2 frontend API tests check that the frontend sends the
+correct requests to the backend for the following features:
+
+- Editing saved tasks and handling invalid task information.
+- Sending accountability partner invitations and handling invalid emails.
+- Accepting and declining partner invitations.
+- Creating accountability pacts and handling invalid pact information.
+- Marking tasks as complete.
+- Approving and rejecting tasks as an accountability partner.
+- Retrieving dashboard progress.
+- Retrieving completed and missed goal outcomes.
+
+The seven accountability and session handling tests check task editing,
+accountability workflows, error handling, goal outcomes, and session
+handling.
 
 To run just the goal outcome tests from the `frontend/` folder:
 
@@ -173,7 +213,7 @@ To run just the goal outcome tests from the `frontend/` folder:
 npm test -- tests/goalOutcome.test.tsx
 ```
 
-The new goal outcome tests check that:
+The goal outcome tests check that:
 
 - The correct outcome is displayed for completed and missed goals.
 - The progress percentage is calculated and rounded correctly.
@@ -181,11 +221,39 @@ The new goal outcome tests check that:
 - Goals with no tasks are handled correctly.
 - The Back to Dashboard button calls the correct function.
 
+To run just the Sprint 2 frontend API tests from the `frontend/` folder:
+
+```sh
+npm test -- tests/sprint2.integration.test.tsx
+```
+
+To run just the accountability and session handling tests:
+
+```sh
+npm test -- tests/accountability.test.tsx
+```
+
+The frontend test suite contains the following test files:
+
+| Test file | Number of tests |
+| --- | ---: |
+| `app.integration.test.tsx` | 25 |
+| `goalOutcome.test.tsx` | 6 |
+| `sprint2.integration.test.tsx` | 14 |
+| `accountability.test.tsx` | 7 |
+| **Total** | **52** |
+
+All 52 frontend automated tests passed successfully with no failed
+or skipped tests.
+
 To make sure the frontend builds without any errors, run:
 
 ```sh
 npm run build
 ```
+
+The frontend TypeScript check and production build were both
+completed successfully.
 
 ### Live integration tests
 
@@ -194,16 +262,19 @@ require additional setup and credentials.
 
 From the main Wagerly folder, run the following commands.
 
-Supabase:
+#### Supabase
 
 ```sh
 npm run test:integration
 ```
 
-A total of 53 new Supabase integration tests were added during Sprint 2,
-bringing the total number of Supabase integration tests to 55.
+The Supabase integration test suite contains 57 tests that check the
+backend functionality using a dedicated Supabase test database.
 
-| Feature | New tests |
+During Sprint 2, 53 new Supabase integration tests were initially added
+to cover the following features:
+
+| Feature | Tests added |
 | --- | ---: |
 | Task editing | 7 |
 | Accountability partner invitations | 9 |
@@ -214,89 +285,124 @@ bringing the total number of Supabase integration tests to 55.
 | Goal outcomes and history | 9 |
 | **Total** | **53** |
 
+The suite also includes the two original Supabase integration tests
+and two additional tests added with the final Sprint 2 changes,
+bringing the total to 57.
+
 These tests check both positive and negative scenarios, including
 successful actions, invalid actions, access restrictions, and checking
 that information is saved correctly in the database.
 
-The tests require a dedicated Supabase test project with both database
+The tests require a dedicated Supabase test project with all four database
 migrations applied, email confirmation disabled, and authentication rate
 limits that support the creation of temporary test users.
 
-Do not run these tests against the shared application database or a
-production database. Keep all test credentials private.
+The following environment variables are required for the Supabase
+integration tests:
 
-The new integration tests have been written and syntax checked but
-still need to be run against the dedicated test database.
+- `SUPABASE_TEST_URL`
+- `SUPABASE_TEST_ANON_KEY`
+- `SUPABASE_TEST_DB_URL`
+- `SUPABASE_TEST_PROJECT_REF`
+- `SUPABASE_TEST_ALLOW_CLEANUP`
 
-NaviGator:
+Only enable test cleanup for a dedicated test database. Do not run these
+tests against the shared application database or a production database.
+Keep all test credentials private.
+
+All 57 Supabase integration tests were successfully run against an
+actual Supabase test database, with no failed or skipped tests.
+
+#### NaviGator
 
 ```sh
 npm run test:live:navigator
 ```
 
+The live NaviGator test checks that tasks can be generated using UF's
+NaviGator AI Toolkit and that the generated tasks contain valid titles
+and descriptions.
+
+The test also checks that the generated task plan contains between
+three and seven tasks.
+
+A valid NaviGator API key must be configured in the backend `.env`
+file before running this test.
+
+The live NaviGator test was completed successfully with no failures
+or skipped tests.
+
 See [`docs/api.md`](./docs/api.md) for the setup needed to run these tests.
 
-### Sprint 2 testing results
+### Sprint 2 Final Testing Results
 
-The following automated tests were run on November 25, 2026.
+After merging the final Sprint 2 frontend and backend changes, the
+automated tests were run to make sure the new features worked with
+the existing functionality.
 
-| Test category | Total | Passed | Failed |
-| --- | ---: | ---: | ---: |
-| Existing backend tests | 14 | 14 | 0 |
-| Task validation tests | 7 | 7 | 0 |
-| Frontend integration tests | 3 | 3 | 0 |
-| Goal outcome tests | 6 | 6 | 0 |
-| **Total** | **30** | **30** | **0** |
+The final testing results include the tests implemented during previous
+sprints and the additional tests added throughout Sprint 2.
 
-A total of 13 new automated tests were added during Sprint 2. All 30
-current automated tests passed, and the frontend build was successful.
-
-The live Supabase and NaviGator tests are not included in these results.
-The goal outcome component was tested separately and still needs to be
-connected to the rest of the application. More tests will be added as
-the remaining Sprint 2 features are completed and connected.
-
-### Updated Sprint 2 testing results - November 28, 2026
-
-After adding more tests and merging the latest backend changes, the
-frontend and backend automated tests were run again.
-
-| Test category | Total | Passed | Failed | Pending |
+| Test category | Total | Passed | Failed | Skipped |
 | --- | ---: | ---: | ---: | ---: |
 | Backend API and NaviGator tests | 17 | 17 | 0 | 0 |
 | Task validation tests | 7 | 7 | 0 | 0 |
 | Sprint 2 backend validation tests | 15 | 15 | 0 | 0 |
 | Frontend integration tests | 25 | 25 | 0 | 0 |
 | Goal outcome tests | 6 | 6 | 0 | 0 |
-| Live Supabase integration tests | 55 | - | - | 55 |
-| Live NaviGator test | 1 | - | - | 1 |
-| **Total** | **126** | **70** | **0** | **56** |
+| Sprint 2 frontend API tests | 14 | 14 | 0 | 0 |
+| Accountability and session tests | 7 | 7 | 0 | 0 |
+| Live Supabase integration tests | 57 | 57 | 0 | 0 |
+| Live NaviGator test | 1 | 1 | 0 | 0 |
+| **Total** | **149** | **149** | **0** | **0** |
 
-All 70 executed automated tests passed with no failures. The frontend
-TypeScript check and production build were also successful.
+**Final Test Pass Rate: 100%**
 
-The live Supabase and NaviGator tests are still pending. More frontend
-integration tests will be added as the remaining Sprint 2 features
-are connected.
+All 149 automated tests passed successfully with no failed or skipped
+tests. This includes 39 backend automated tests, 52 frontend automated
+tests, 57 live Supabase integration tests, and one live NaviGator AI test.
+
+The frontend TypeScript check and production build were also completed
+successfully.
+
+During Sprint 2, we expanded our testing to cover the remaining user
+stories while also making sure the functionality from previous sprints
+continued to work. We tested both successful and unsuccessful scenarios
+to make sure the application handles invalid information, errors, access
+restrictions, and different goal outcomes correctly.
 
 Note: If PowerShell blocks the npm commands, use `npm.cmd` instead of
 `npm`.
 
 ## Frontend/backend integration status
 
-Frontend authentication, goals, and generated tasks use the documented Sprint 1
-backend endpoints. Automated integration tests run the actual Express app with
-Supabase and NaviGator mocked; they do not verify live Supabase policies, live
-NaviGator, or deployment behavior. The frontend intentionally does not expose
-partner, stake, task-completion, or verification actions as working features.
+The frontend and backend are connected for authentication, goal creation,
+AI-generated tasks, manual task entry, task editing, accountability
+partner invitations, accountability pacts, task completion, partner
+verification, progress tracking, and goal outcomes.
 
-The Sprint 2 backend now supports these features, along with task editing,
-progress tracking, and goal outcomes. The remaining frontend connections
-are still being completed. Manual task entry is already connected to
-the backend.
+The goal outcome component is connected to the main application workflow.
+Users can view their completed and missed goals and track their progress
+through the dashboard.
 
-The goal outcome component has been created and tested separately but
-still needs to be connected to the main application workflow.
+The frontend integration tests run the actual Express app with
+Supabase and NaviGator mocked. Additional frontend API and accountability
+tests use mocked responses to check frontend functionality and
+communication with the backend.
+
+The live Supabase integration tests were run separately to check
+database functionality, access restrictions, and saved information.
+The live NaviGator test successfully verified AI task generation.
+
+All frontend, backend, Supabase integration, and live NaviGator automated
+test suites have passed. The frontend production build was also successful.
+
+The automated testing results verify the functionality covered by the
+test suites. Mocked frontend tests and live backend integration tests
+are separate from manual testing of the complete application in a
+deployed environment.
+
+## Security
 
 Never expose server-only secrets in `VITE_` variables.
 
