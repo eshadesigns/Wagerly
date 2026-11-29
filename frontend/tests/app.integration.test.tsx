@@ -206,7 +206,7 @@ describe('frontend and Express integration', () => {
   let client: ReturnType<typeof createApiClient>
   let backend: ReturnType<typeof createTestBackend>
   let baseUrl: string
-  
+
   // Set up a goal where the user needs to enter their own tasks.
   async function openManualTaskEntry() {
     await client.register('manual-ui@example.com', 'correct-horse-battery')

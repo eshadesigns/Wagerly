@@ -7,6 +7,10 @@ The Sprint 1 app connects its React frontend to an Express backend for Supabase
 authentication, personal goals, and NaviGator-generated task plans. Partners,
 pacts, shared verification, task completion, stakes, and payments are not
 implemented in Sprint 1.
+During Sprint 2, the backend was expanded to support task editing,
+accountability partners, pacts, task completion, partner verification,
+progress tracking, and goal outcomes. Manual task entry is also supported.
+The remaining Sprint 2 features are being connected to the frontend.
 
 ## Stack
 
@@ -69,6 +73,11 @@ for live task generation. The URL and model default to
 key only in the backend `.env` file. Then apply
 [`supabase/migrations/20261026000000_sprint1_backend.sql`](./supabase/migrations/20261026000000_sprint1_backend.sql)
 to the shared Supabase project using its SQL Editor or migration tooling.
+
+For Sprint 2, also apply
+[`supabase/migrations/20261127000000_sprint2_backend.sql`](./supabase/migrations/20261127000000_sprint2_backend.sql)
+after the Sprint 1 migration if it has not already been applied.
+
 Each teammate creates their own local `.env` and `frontend/.env`; share neither
 file. Do not use a Supabase service-role key. Start the API at
 `http://localhost:3000` with:
@@ -108,6 +117,15 @@ This runs the existing backend tests along with the new task validation
 tests added during Sprint 2. These tests cover authentication, goal
 creation, AI task generation, task validation, and error handling.
 
+Additional Sprint 2 backend tests cover task editing, accountability
+pacts, partner invitations, partner reviews, and database error handling.
+
+To run these tests separately:
+
+```sh
+node --test tests/sprint2.js
+```
+
 To run just the task validation tests:
 
 ```sh
@@ -134,6 +152,15 @@ npm test
 This runs the existing frontend integration tests along with the new
 goal outcome tests added during Sprint 2.
 
+Additional frontend integration tests were added to check:
+- Switching from AI generation to manual task entry.
+- Adding, editing, removing, and saving manual tasks.
+- Required task information and task limits.
+- Saving and retrieving tasks for the correct goal.
+- Dashboard functionality and goal navigation.
+- Loading saved goals when reopening the application.
+- Preventing users from accessing another user's goals.
+
 To run just the goal outcome tests from the `frontend/` folder:
 
 ```sh
@@ -156,7 +183,7 @@ npm run build
 
 ### Live integration tests
 
-The Supabase and Gemini live tests are run separately because they
+The Supabase and NaviGator live tests are run separately because they
 require additional setup and credentials.
 
 From the main Wagerly folder, run the following commands.
@@ -167,10 +194,38 @@ Supabase:
 npm run test:integration
 ```
 
-Gemini:
+A total of 53 new Supabase integration tests were added during Sprint 2,
+bringing the total number of Supabase integration tests to 55.
+
+| Feature | New tests |
+| --- | ---: |
+| Task editing | 7 |
+| Accountability partner invitations | 9 |
+| Accountability pacts | 6 |
+| Task completion | 6 |
+| Partner verification | 8 |
+| Dashboard and progress tracking | 8 |
+| Goal outcomes and history | 9 |
+| **Total** | **53** |
+
+These tests check both positive and negative scenarios, including
+successful actions, invalid actions, access restrictions, and checking
+that information is saved correctly in the database.
+
+The tests require a dedicated Supabase test project with both database
+migrations applied, email confirmation disabled, and authentication rate
+limits that support the creation of temporary test users.
+
+Do not run these tests against the shared application database or a
+production database. Keep all test credentials private.
+
+The new integration tests have been written and syntax checked but
+still need to be run against the dedicated test database.
+
+NaviGator:
 
 ```sh
-npm run test:live:gemini
+npm run test:live:navigator
 ```
 
 See [`docs/api.md`](./docs/api.md) for the setup needed to run these tests.
@@ -190,10 +245,33 @@ The following automated tests were run on November 25, 2026.
 A total of 13 new automated tests were added during Sprint 2. All 30
 current automated tests passed, and the frontend build was successful.
 
-The live Supabase and Gemini tests are not included in these results.
+The live Supabase and NaviGator tests are not included in these results.
 The goal outcome component was tested separately and still needs to be
 connected to the rest of the application. More tests will be added as
 the remaining Sprint 2 features are completed and connected.
+
+### Updated Sprint 2 testing results - November 28, 2026
+
+After adding more tests and merging the latest backend changes, the
+frontend and backend automated tests were run again.
+
+| Test category | Total | Passed | Failed | Pending |
+| --- | ---: | ---: | ---: | ---: |
+| Backend API and NaviGator tests | 17 | 17 | 0 | 0 |
+| Task validation tests | 7 | 7 | 0 | 0 |
+| Sprint 2 backend validation tests | 15 | 15 | 0 | 0 |
+| Frontend integration tests | 25 | 25 | 0 | 0 |
+| Goal outcome tests | 6 | 6 | 0 | 0 |
+| Live Supabase integration tests | 55 | - | - | 55 |
+| Live NaviGator test | 1 | - | - | 1 |
+| **Total** | **126** | **70** | **0** | **56** |
+
+All 70 executed automated tests passed with no failures. The frontend
+TypeScript check and production build were also successful.
+
+The live Supabase and NaviGator tests are still pending. More frontend
+integration tests will be added as the remaining Sprint 2 features
+are connected.
 
 Note: If PowerShell blocks the npm commands, use `npm.cmd` instead of
 `npm`.
@@ -205,6 +283,15 @@ backend endpoints. Automated integration tests run the actual Express app with
 Supabase and NaviGator mocked; they do not verify live Supabase policies, live
 NaviGator, or deployment behavior. The frontend intentionally does not expose
 partner, stake, task-completion, or verification actions as working features.
+
+The Sprint 2 backend now supports these features, along with task editing,
+progress tracking, and goal outcomes. The remaining frontend connections
+are still being completed. Manual task entry is already connected to
+the backend.
+
+The goal outcome component has been created and tested separately but
+still needs to be connected to the main application workflow.
+
 Never expose server-only secrets in `VITE_` variables.
 
 Keep `.env` local and private. Never use or share a Supabase service-role key.
